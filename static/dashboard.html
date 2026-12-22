@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ServicePulse — Dashboard</title><link rel="stylesheet" href="/styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" async></script>
+</head>
+<body class="dashboard-page"><div id="dashboard-root">
+  <header id="top-bar" class="topbar"><div class="topbar-inner"><a class="wordmark" href="/dashboard.html">servicepulse</a><button id="logout-btn" type="button">Sign out</button></div></header>
+  <main class="dashboard-shell">
+    <h1>Service overview</h1><section id="summary-cards" class="summary-grid">
+      <article class="summary-card">Endpoints <strong id="card-total">Loading…</strong></article><article class="summary-card">Up <strong id="card-up">Loading…</strong></article>
+      <article class="summary-card">Down <strong id="card-down">Loading…</strong></article><article class="summary-card">Open incidents <strong id="card-open">Loading…</strong></article>
+      <article class="summary-card">Average uptime 24h <strong id="card-uptime">Loading…</strong></article><article class="summary-card">SSL expiring <strong id="card-ssl">Loading…</strong></article>
+    </section>
+    <section class="add-section"><h2>Add endpoint</h2><form id="add-endpoint-form" class="add-form">
+      <label>Name <input id="ep-name" name="name" required maxlength="100"></label><label>URL <input id="ep-url" name="url" type="url" required></label>
+      <label>Interval <select id="ep-interval" name="interval_seconds"><option value="60">60 seconds</option><option value="300">300 seconds</option></select></label>
+      <fieldset><legend>Alert channels</legend><div id="ep-channels">Loading…</div></fieldset><button id="ep-submit" type="submit">Add endpoint</button>
+    </form></section>
+    <section><h2>Endpoints</h2><div class="checks-table-wrap"><table id="endpoints-table"><thead><tr><th>Name</th><th>Status</th><th>Uptime 24h</th><th>Latency</th><th>SSL</th><th>Channels</th><th>Actions</th></tr></thead><tbody id="endpoints-body"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></section>
+    <section><h2>Response time</h2><div style="height:300px"><canvas id="latency-chart"></canvas></div><p id="latency-empty">Loading…</p></section>
+    <section><h2>Incidents</h2><div id="incidents-list">Loading…</div></section>
+    <section><h2>Notifications</h2><div id="notifications-list">Loading…</div></section>
+    <section><h2>Notification channels</h2><div id="channels-panel">Loading…</div></section>
+    <p id="flash" role="status" aria-live="polite"></p>
+  </main>
+</div><script src="/app.js?v=signin-2" async></script></body>
+</html>

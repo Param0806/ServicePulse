@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ef">
+  <title>ServicePulse — Know when it matters</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="auth-page">
+  <main class="auth-layout">
+    <section class="auth-story" aria-label="About ServicePulse">
+      <a class="wordmark wordmark-light" href="/" aria-label="ServicePulse home">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 17h6l3-8 5 15 4-10 2 3h4"/></svg></span>
+        <span>servicepulse</span>
+      </a>
+      <div class="story-copy">
+        <p class="eyebrow eyebrow-light">A clearer view of uptime</p>
+        <h1>Your services.<br><em>In good shape.</em></h1>
+        <p class="story-description">A quiet, reliable way to know when the things you run need your attention.</p>
+      </div>
+      <div class="story-signal" aria-hidden="true">
+        <div class="signal-heading"><span class="signal-dot"></span><span>YOUR SERVICES, AT A GLANCE</span><span class="signal-now">NOW</span></div>
+        <svg class="signal-chart" viewBox="0 0 560 112" preserveAspectRatio="none"><path d="M0 74h82l12-1 12 1h39l9-2 9 2h76l12-1 11 1h53l10-2 12 2h59l12-1 10 1h73l10-3 10 3h60"/></svg>
+        <div class="signal-footer"><span>API · CHECKING EVERY MINUTE</span><span>ALL SYSTEMS NOMINAL</span></div>
+      </div>
+      <p class="story-footnote">Less guessing. More getting on with it.</p>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-box">
+        <div class="auth-heading">
+          <p class="eyebrow" id="form-kicker">WELCOME BACK</p>
+          <h2 id="form-title">Good to see you.</h2>
+          <p class="muted" id="form-description">Sign in to check on your services.</p>
+        </div>
+        <form id="auth-form" class="auth-form" method="post">
+          <label class="field-label" for="email">Email address</label>
+          <input class="text-input" id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required>
+          <div class="password-label-row"><label class="field-label" for="password">Password</label></div>
+          <input class="text-input" id="password" name="password" type="password" minlength="8" autocomplete="current-password" placeholder="At least 8 characters" required>
+          <p id="message" class="form-message" role="status" aria-live="polite"></p>
+          <button class="button button-primary button-wide" id="submit-button" type="submit" disabled>Sign in <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="auth-divider"><span>OR CONTINUE WITH</span></div>
+        <a id="github-login" class="button button-github button-wide" href="/api/v1/auth/github/login">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.55.1.76-.24.76-.53v-2.03c-3.1.67-3.76-1.32-3.76-1.32-.5-1.29-1.24-1.63-1.24-1.63-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 .1 1.87-.72 2.19-1.1.1-.72.39-1.22.7-1.5-2.47-.28-5.07-1.24-5.07-5.52 0-1.22.44-2.22 1.16-3.01-.12-.29-.5-1.43.11-2.98 0 0 .95-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.1-1.45 3.04-1.15 3.04-1.15.61 1.55.23 2.69.12 2.98.72.79 1.15 1.79 1.15 3.01 0 4.29-2.6 5.24-5.08 5.51.4.35.75 1.02.75 2.06V22c0 .29.2.63.76.52A11.1 11.1 0 0 0 12 .9Z"/></svg>
+          Continue with GitHub
+        </a>
+        <p class="auth-switch"><span id="switch-prompt">New to ServicePulse?</span> <button id="register" class="text-button" type="button">Create an account</button></p>
+        <p class="auth-legal">By continuing, you agree to use ServicePulse responsibly.</p>
+      </div>
+      <footer class="auth-footer"><span>© 2026 ServicePulse</span><span>Monitoring, without the noise.</span></footer>
+    </section>
+  </main>
+  <script src="/app.js?v=signin-2" async></script>
+</body>
+</html>

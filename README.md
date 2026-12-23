@@ -1,5 +1,4 @@
 # ServicePulse
-<<<<<<< HEAD
 
 ServicePulse is a small uptime and latency monitor. Users can create HTTP(S) monitors, run checks every minute or five minutes, review recent history, and receive webhook notifications after an incident opens or resolves. The API uses FastAPI, PostgreSQL, and Redis; a static HTML dashboard is served from the same origin.
 

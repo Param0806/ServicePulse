@@ -31,8 +31,8 @@ def upgrade() -> None:
         sa.CheckConstraint("status IN ('sent', 'failed', 'dead')", name="ck_notification_status"))
     op.create_index("idx_notification_endpoint_created", "notification_log", ["endpoint_id", sa.text("created_at DESC")])
     op.execute("""
-        INSERT INTO notification_channels (id, user_id, type, target, secret, is_active, created_at)
-        SELECT gen_random_uuid(), user_id, 'webhook', webhook_url, gen_random_uuid()::text, true, now()
+        INSERT INTO notification_channels (id, user_id, type, target, is_active, created_at)
+        SELECT gen_random_uuid(), user_id, 'webhook', webhook_url, true, now()
         FROM endpoints WHERE webhook_url IS NOT NULL
         ON CONFLICT (user_id, type, target) DO NOTHING
     """)
@@ -53,7 +53,7 @@ def downgrade() -> None:
         WHERE ec.endpoint_id = e.id AND c.type = 'webhook'
           AND ec.channel_id = (SELECT ec2.channel_id FROM endpoint_channels ec2
               JOIN notification_channels c2 ON c2.id = ec2.channel_id
-              WHERE ec2.endpoint_id = e.id AND c2.type = 'webhook' ORDER BY c2.created_at LIMIT 1)
+              WHERE ec2.endpoint_id = e.id AND c2.type = 'webhook' LIMIT 1)
     """)
     op.drop_index("idx_notification_endpoint_created", table_name="notification_log")
     op.drop_table("notification_log")

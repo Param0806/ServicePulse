@@ -33,12 +33,8 @@ async def lifespan(app: FastAPI):
             select(Endpoint.id).where(Endpoint.is_active.is_(True))
         )
         due_now = {str(endpoint_id): int(time.time()) for endpoint_id in endpoint_ids.all()}
-        ssl_ids = await session.scalars(select(Endpoint.id).where(Endpoint.is_active.is_(True), Endpoint.url.like("https://%")))
-        ssl_due = {str(endpoint_id): int(time.time()) for endpoint_id in ssl_ids.all()}
     if due_now:
         await app.state.redis.zadd("schedule:endpoints", due_now, nx=True)
-    if ssl_due:
-        await app.state.redis.zadd("schedule:ssl", ssl_due, nx=True)
     try:
         yield
     finally:

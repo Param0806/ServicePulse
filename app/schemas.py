@@ -80,7 +80,6 @@ class EndpointResponse(BaseModel):
     avg_latency_24h_ms: float | None = None
     ssl_days_left: int | None = None
     channel_count: int = 0
-    webhook_secret: str | None = None
 
 
 class EndpointCreated(EndpointResponse):

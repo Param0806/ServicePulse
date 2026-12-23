@@ -6,7 +6,8 @@
   const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function requireAuth() { if (!getToken()) location.replace('/index.html'); }
   async function apiFetch(path, options = {}) {
-    const url = path.startsWith('/api/') || path.startsWith('http') ? path : `/api/v1${path.startsWith('/') ? path : `/${path}`}`;
+    const route = '/' + path.replace(/^\/+/, '');
+    const url = route.startsWith('/api/v1/') ? route : `/api/v1${route}`;
     const headers = {...(options.headers || {})};
     if (getToken()) headers.Authorization = `Bearer ${getToken()}`;
     if (options.body != null) headers['Content-Type'] = 'application/json';
@@ -48,46 +49,96 @@
 
   if (!byId('dashboard-root')) return;
   requireAuth();
-  let chart = null, endpoints = [], channels = [];
+  let chart = null, endpoints = [];
   const labels = {total:'endpoints_total',up:'endpoints_up',down:'endpoints_down',open:'open_incidents',uptime:'avg_uptime_24h',ssl:'ssl_expiring_30d'};
-  function renderSummary(data) { for (const [id,key] of Object.entries(labels)) byId(`card-${id}`).textContent = data[key] ?? 0; }
+  function renderSummary(data) {
+    byId('summary-error').textContent = '';
+    for (const [id, key] of Object.entries(labels)) {
+      const value = data[key];
+      byId(`card-${id}`).textContent = value == null ? '—' : id === 'uptime' ? `${value}%` : value;
+    }
+  }
   function renderEndpoints(items) {
     endpoints = items; const body = byId('endpoints-body');
-    if (!items.length) { body.innerHTML = '<tr><td colspan="7">No endpoints yet. Add one above.</td></tr>'; return; }
+    if (!items.length) { body.innerHTML = '<tr><td colspan="7"><div class="workspace-empty">No monitors yet. <a href="#add-monitor">Add your first monitor</a></div></td></tr>'; return; }
     body.innerHTML = items.map(e => `<tr data-id="${esc(e.id)}"><td><strong>${esc(e.name)}</strong><small>${esc(e.url)}</small>${e.last_error ? `<small class="error-text">${esc(e.last_error)}</small>` : ''}</td><td><span class="status ${esc(e.status)}">${esc(e.status)}</span></td><td>${e.uptime_24h == null ? '—' : `${e.uptime_24h}%`}</td><td>${e.avg_latency_24h_ms == null ? '—' : `${e.avg_latency_24h_ms} ms`}</td><td>${e.ssl_days_left == null ? '—' : `${e.ssl_days_left} days`}</td><td>${e.channel_count ?? 0}</td><td><button data-action="edit" data-id="${esc(e.id)}">Edit</button> <button data-action="toggle" data-id="${esc(e.id)}">${e.is_active ? 'Pause' : 'Resume'}</button> <button data-action="delete" data-id="${esc(e.id)}">Delete</button></td></tr>`).join('');
   }
   function renderLatencyChart(data) {
     const series = data.series || []; const canvas = byId('latency-chart');
+    const hasMeasurements = series.some(item => item.points.some(point => !point.down && point.avg_ms != null));
+    const showChart = hasMeasurements && Boolean(window.Chart);
+    canvas.parentElement.hidden = !showChart;
+    const message = byId('latency-empty');
+    message.hidden = showChart;
+    message.textContent = hasMeasurements ? 'The response time chart is unavailable.' : 'No response times recorded in the last 24 hours.';
+    if (!showChart) return;
     if (window.Chart && canvas) {
-      const labels = [...new Set(series.flatMap(s => s.points.map(p => p.bucket)))];
+      const labels = [...new Set(series.flatMap(s => s.points.map(p => p.bucket)))].sort();
       const datasets = series.map((s, i) => { const map = new Map(s.points.map(p=>[p.bucket,p.down ? null : p.avg_ms])); return {label:s.name, data:labels.map(x=>map.get(x) ?? null), spanGaps:false, borderColor:['#167d66','#d16b46','#4868a8','#bd8b24','#835ca8'][i%5], tension:.2, pointRadius:1}; });
-      if (!chart) chart = new Chart(canvas, {type:'line',data:{labels:labels.map(x=>new Date(x).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})),datasets},options:{scales:{y:{beginAtZero:true,title:{display:true,text:'ms'}}}}});
+      if (!chart) chart = new Chart(canvas, {type:'line',data:{labels:labels.map(x=>new Date(x).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})),datasets},options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:{display:true,text:'ms'}}}}});
       else { chart.data.labels = labels.map(x=>new Date(x).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})); chart.data.datasets = datasets; chart.update(); }
     }
-    byId('latency-empty').hidden = series.some(s => s.points.length);
   }
   function renderIncidents(items) {
     byId('incidents-list').innerHTML = items.length ? items.map(i => `<article><strong>${esc(i.endpoint_name)}</strong> · ${esc(new Date(i.started_at).toLocaleString())} · ${i.resolved_at ? esc(`${i.duration_seconds ?? 0}s`) : 'ongoing'}<p>${esc(i.root_cause)}</p></article>`).join('') : 'No incidents. Everything has been up.';
   }
   function renderNotifications(items) { byId('notifications-list').innerHTML = items.length ? items.map(n => `<article>${esc(n.event)} · ${esc(n.endpoint_name)} · ${esc(n.channel_type)} ${esc(n.channel_target_snapshot)} · ${esc(n.status)}</article>`).join('') : 'No notifications sent yet.'; }
   function renderChannels(items) {
-    channels = items;
-    byId('channels-panel').innerHTML = `<div>${items.length ? items.map(c => `<p>${esc(c.type)} · ${esc(c.target)} <button data-channel-delete="${esc(c.id)}">Delete</button></p>`).join('') : 'No channels yet. Add an email or webhook channel.'}</div><label>Type <select id="ch-type"><option>email</option><option>webhook</option></select></label><input id="ch-target" placeholder="email or https://…"><button id="ch-add">Add channel</button>`;
-    byId('ch-add').addEventListener('click', async () => { try { const c = await apiFetch('/channels', {method:'POST',body:JSON.stringify({type:byId('ch-type').value,target:byId('ch-target').value})}); if (c.secret) byId('flash').textContent = `Webhook secret (shown once): ${c.secret}`; await loadChannels(); } catch(e) { byId('flash').textContent = e.message; } });
+    byId('channels-panel').innerHTML = items.length
+      ? items.map(c => `<article class="channel-row"><div><strong>${c.type === 'email' ? 'Email' : 'Webhook'}</strong><span>${esc(c.target)}</span></div><button type="button" class="delete-button" data-channel-delete="${esc(c.id)}">Delete</button></article>`).join('')
+      : '<p class="workspace-empty">No channels configured. Add an email address or webhook to receive alerts.</p>';
     byId('channels-panel').querySelectorAll('[data-channel-delete]').forEach(b => b.addEventListener('click', async () => { try { await apiFetch(`/channels/${b.dataset.channelDelete}`,{method:'DELETE'}); await loadChannels(); } catch(e) { byId('flash').textContent=e.message; } }));
-    if (byId('ep-channels')) byId('ep-channels').innerHTML = items.map(c=>`<label><input type="checkbox" name="channel_ids" value="${esc(c.id)}"> ${esc(c.type)} · ${esc(c.target)}</label>`).join('') || 'No channels available.';
+    const choices = byId('ep-channels');
+    const selected = new Set([...choices.querySelectorAll(':checked')].map(input => input.value));
+    choices.innerHTML = items.map(c=>`<label><input type="checkbox" name="channel_ids" value="${esc(c.id)}" ${selected.has(c.id) ? 'checked' : ''}> ${esc(c.type)} · ${esc(c.target)}</label>`).join('') || 'No channels available.';
   }
+  byId('ch-type').addEventListener('change', () => {
+    const email = byId('ch-type').value === 'email';
+    byId('ch-target-label').textContent = email ? 'Account email' : 'Webhook URL';
+    byId('ch-target').type = email ? 'email' : 'url';
+    byId('ch-target').placeholder = email ? 'you@example.com' : 'https://example.com/webhook';
+  });
+  byId('channel-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = byId('ch-add');
+    button.disabled = true;
+    try {
+      const channel = await apiFetch('/channels', {method:'POST', body:JSON.stringify({
+        type: byId('ch-type').value, target: byId('ch-target').value.trim(),
+      })});
+      byId('ch-target').value = '';
+      byId('flash').textContent = channel.secret ? `Webhook secret (shown once): ${channel.secret}` : 'Email channel added.';
+      await loadChannels();
+    } catch (error) {
+      byId('flash').textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
   async function loadChannels() { renderChannels(await apiFetch('/channels')); }
   async function refreshAll() {
     const jobs = [
-      ['summary-cards', async()=>renderSummary(await apiFetch('/dashboard/summary'))],
+      ['summary-error', async()=>renderSummary(await apiFetch('/dashboard/summary'))],
       ['endpoints-body', async()=>renderEndpoints(await apiFetch('/endpoints'))],
       ['latency-chart', async()=>renderLatencyChart(await apiFetch('/dashboard/latency?hours=24'))],
       ['incidents-list', async()=>renderIncidents(await apiFetch('/incidents?limit=50'))],
       ['notifications-list', async()=>renderNotifications(await apiFetch('/notifications?limit=50'))],
       ['channels-panel', loadChannels],
     ];
-    const results = await Promise.allSettled(jobs.map(j=>j[1]())); results.forEach((r,i)=>{ if(r.status==='rejected') failPanel(jobs[i][0],r.reason); });
+    const results = await Promise.allSettled(jobs.map(job => job[1]()));
+    results.forEach((result, index) => {
+      if (result.status !== 'rejected') return;
+      const panel = jobs[index][0];
+      if (panel === 'latency-chart') {
+        byId(panel).parentElement.hidden = true;
+        byId('latency-empty').hidden = false;
+        byId('latency-empty').textContent = result.reason.message;
+      } else if (panel === 'endpoints-body') {
+        byId(panel).innerHTML = `<tr><td colspan="7"><div class="workspace-empty">${esc(result.reason.message)}</div></td></tr>`;
+      } else {
+        failPanel(panel, result.reason);
+      }
+    });
   }
   function startAutoRefresh() { refreshAll(); window.setInterval(()=>{ if(!document.hidden) refreshAll(); },15000); }
   byId('add-endpoint-form')?.addEventListener('submit', async (event) => {
@@ -97,14 +148,12 @@
   byId('endpoints-body')?.addEventListener('click', async (event) => {
     const b = event.target.closest('[data-action]'); if(!b) return; const e = endpoints.find(x=>x.id===b.dataset.id); if(!e) return;
     try {
-      if(b.dataset.action==='edit') { const row=b.closest('tr'); row.innerHTML=`<td colspan="7"><form data-edit-form="${esc(e.id)}"><label>Name <input name="name" value="${esc(e.name)}" required></label><label>Interval <select name="interval_seconds"><option value="60" ${e.interval_seconds===60?'selected':''}>60</option><option value="300" ${e.interval_seconds===300?'selected':''}>300</option></select></label><button type="submit">Save</button><button type="button" data-action="cancel-edit" data-id="${esc(e.id)}">Cancel</button></form></td>`; return; }
-      if(b.dataset.action==='cancel-edit') { await refreshAll(); return; }
       if(b.dataset.action==='toggle') await apiFetch(`/endpoints/${e.id}`,{method:'PATCH',body:JSON.stringify({is_active:!e.is_active})});
       if(b.dataset.action==='delete' && confirm(`Delete ${e.name}?`)) await apiFetch(`/endpoints/${e.id}`,{method:'DELETE'});
+      if(b.dataset.action==='edit') { const name=prompt('Endpoint name',e.name); if(name) await apiFetch(`/endpoints/${e.id}`,{method:'PATCH',body:JSON.stringify({name})}); }
       await refreshAll();
     } catch(error) { byId('flash').textContent=error.message; }
   });
-  byId('endpoints-body')?.addEventListener('submit', async (event)=>{ const form=event.target.closest('[data-edit-form]'); if(!form) return; event.preventDefault(); const values=Object.fromEntries(new FormData(form)); values.interval_seconds=Number(values.interval_seconds); try { await apiFetch(`/endpoints/${form.dataset.editForm}`,{method:'PATCH',body:JSON.stringify(values)}); await refreshAll(); } catch(e) { byId('flash').textContent=e.message; } });
   byId('logout-btn')?.addEventListener('click',()=>{clearToken();location.replace('/index.html');});
   startAutoRefresh();
 })();

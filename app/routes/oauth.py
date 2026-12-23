@@ -21,10 +21,6 @@ def _frontend_redirect(fragment: str) -> RedirectResponse:
     return RedirectResponse(f"{settings.frontend_url.rstrip('/')}/index.html#{fragment}")
 
 
-def _frontend_error(code: str) -> RedirectResponse:
-    return RedirectResponse(f"{settings.frontend_url.rstrip('/')}/index.html?error={quote(code, safe='')}")
-
-
 @router.get("/login")
 async def github_login(request: Request) -> RedirectResponse:
     if not settings.github_client_id or not settings.github_client_secret:
@@ -41,17 +37,17 @@ async def github_callback(
     state: str | None = None,
 ) -> RedirectResponse:
     if not state:
-        return _frontend_error("state_invalid")
+        return _frontend_redirect("error=invalid_or_expired_state")
     stored = await request.app.state.redis.getdel(f"oauth:state:{state}")
     if stored is None:
-        return _frontend_error("state_invalid")
+        return _frontend_redirect("error=invalid_or_expired_state")
     if not code:
-        return _frontend_error("state_invalid")
+        return _frontend_redirect("error=github_authorization_failed")
 
     try:
         github_id, email = await fetch_github_identity(code)
     except (httpx.HTTPError, ValueError):
-        return _frontend_error("no_verified_email")
+        return _frontend_redirect("error=github_identity_unavailable")
 
     async with SessionFactory() as session:
         account = await session.scalar(
@@ -63,11 +59,11 @@ async def github_callback(
         if account:
             user = await session.get(User, account.user_id)
             if user is None:
-                return _frontend_error("github_failed")
+                return _frontend_redirect("error=account_unavailable")
         else:
             existing_user = await session.scalar(select(User).where(User.email == email))
             if existing_user:
-                return _frontend_error("email_exists")
+                return _frontend_redirect("error=account_exists_sign_in_with_password")
             user = User(email=email, password_hash=None)
             session.add(user)
             await session.flush()
@@ -89,10 +85,10 @@ async def github_callback(
                     )
                 )
                 if account is None:
-                    return _frontend_error("github_failed")
+                    return _frontend_redirect("error=account_creation_failed")
                 user = await session.get(User, account.user_id)
                 if user is None:
-                    return _frontend_error("github_failed")
+                    return _frontend_redirect("error=account_unavailable")
 
         token = create_access_token(user.id)
     return _frontend_redirect(f"token={quote(token, safe='')}")

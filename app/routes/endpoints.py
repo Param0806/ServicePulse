@@ -42,17 +42,14 @@ async def list_endpoints(
         Check.endpoint_id == Endpoint.id, Check.checked_at >= cutoff,
         Check.latency_ms.is_not(None),
     ).correlate(Endpoint).scalar_subquery()
-    latest_checked = select(Check.checked_at).where(Check.endpoint_id == Endpoint.id).order_by(Check.checked_at.desc()).limit(1).scalar_subquery()
-    latest_code = select(Check.status_code).where(Check.endpoint_id == Endpoint.id).order_by(Check.checked_at.desc()).limit(1).scalar_subquery()
-    channel_count = select(func.count(EndpointChannel.channel_id)).where(EndpointChannel.endpoint_id == Endpoint.id).correlate(Endpoint).scalar_subquery()
     rows = await session.execute(
-        select(Endpoint, latest_is_up.label("is_up"), has_open_incident.label("open_incident"), checks_total, checks_up, average_latency, latest_checked, latest_code, channel_count)
+        select(Endpoint, latest_is_up.label("is_up"), has_open_incident.label("open_incident"), checks_total, checks_up, average_latency)
         .where(Endpoint.user_id == user.id)
         .order_by(Endpoint.created_at.desc())
     )
     return [
-        {**{key: getattr(endpoint, key) for key in ("id", "name", "url", "interval_seconds", "webhook_url", "is_active", "consecutive_failures", "created_at")}, "is_up": is_up, "status": "paused" if not endpoint.is_active else "unknown" if is_up is None else "up" if is_up else "down", "last_checked_at": checked_at, "last_status_code": status_code, "last_error": endpoint.last_error, "open_incident": bool(open_incident), "uptime_24h_percent": round(up_count * 100.0 / total, 2) if total else None, "average_latency_24h_ms": round(float(avg_latency), 2) if avg_latency is not None else None, "uptime_24h": round(up_count * 100.0 / total, 1) if total else None, "avg_latency_24h_ms": round(float(avg_latency), 2) if avg_latency is not None else None, "ssl_days_left": (endpoint.ssl_expires_at - datetime.now(timezone.utc)).days if endpoint.ssl_expires_at else None, "channel_count": channel_total}
-        for endpoint, is_up, open_incident, total, up_count, avg_latency, checked_at, status_code, channel_total in rows.all()
+        {**{key: getattr(endpoint, key) for key in ("id", "name", "url", "interval_seconds", "webhook_url", "is_active", "consecutive_failures", "created_at")}, "is_up": is_up, "status": "paused" if not endpoint.is_active else "unknown" if is_up is None else "up" if is_up else "down", "last_checked_at": None, "last_status_code": None, "last_error": endpoint.last_error, "open_incident": bool(open_incident), "uptime_24h_percent": round(up_count * 100.0 / total, 2) if total else None, "average_latency_24h_ms": round(float(avg_latency), 2) if avg_latency is not None else None, "uptime_24h": round(up_count * 100.0 / total, 1) if total else None, "avg_latency_24h_ms": round(float(avg_latency), 2) if avg_latency is not None else None, "ssl_days_left": (endpoint.ssl_expires_at - datetime.now(timezone.utc)).days if endpoint.ssl_expires_at else None, "channel_count": 0}
+        for endpoint, is_up, open_incident, total, up_count, avg_latency in rows.all()
     ]
 
 
@@ -102,7 +99,6 @@ async def create_endpoint(
     session.add(endpoint)
     await session.commit()
     await session.refresh(endpoint)
-    created_webhook_secret = None
     if payload.webhook_url:
         channel = await session.scalar(select(NotificationChannel).where(
             NotificationChannel.user_id == user.id, NotificationChannel.type == "webhook",
@@ -112,7 +108,6 @@ async def create_endpoint(
             channel = NotificationChannel(user_id=user.id, type="webhook", target=webhook_url, secret=secrets.token_urlsafe(32))
             session.add(channel)
             await session.flush()
-        created_webhook_secret = channel.secret
         session.add(EndpointChannel(endpoint_id=endpoint.id, channel_id=channel.id))
         await session.commit()
     try:
@@ -122,7 +117,7 @@ async def create_endpoint(
     except Exception:
         # The database is authoritative; log and avoid returning 503 after commit so clients do not retry duplicates.
         logger.exception("Endpoint %s saved but failed to schedule in Redis", endpoint.id)
-    return {**{key: getattr(endpoint, key) for key in ("id", "name", "url", "interval_seconds", "webhook_url", "is_active", "consecutive_failures", "created_at")}, "is_up": None, "open_incident": False, "uptime_24h_percent": None, "average_latency_24h_ms": None, "webhook_secret": created_webhook_secret}
+    return {**{key: getattr(endpoint, key) for key in ("id", "name", "url", "interval_seconds", "webhook_url", "is_active", "consecutive_failures", "created_at")}, "is_up": None, "open_incident": False, "uptime_24h_percent": None, "average_latency_24h_ms": None}
 
 
 @router.delete("/{endpoint_id}", status_code=status.HTTP_204_NO_CONTENT)

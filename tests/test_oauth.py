@@ -86,7 +86,7 @@ async def test_missing_or_reused_state_is_rejected(state):
     response = await oauth.github_callback(request, code="code", state=state)
 
     assert isinstance(response, RedirectResponse)
-    assert "?error=state_invalid" in response.headers["location"]
+    assert "error=invalid_or_expired_state" in response.headers["location"]
 
 
 class SessionContext:
@@ -141,7 +141,7 @@ async def test_github_email_does_not_auto_link_existing_password_account(monkeyp
     request = type("Request", (), {"app": type("App", (), {"state": type("State", (), {"redis": ValidStateRedis()})()})()})()
     response = await oauth.github_callback(request, code="code", state="valid")
 
-    assert "?error=email_exists" in response.headers["location"]
+    assert "error=account_exists_sign_in_with_password" in response.headers["location"]
     assert not session.committed
     assert session.added == []
 

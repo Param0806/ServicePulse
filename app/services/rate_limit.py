@@ -27,14 +27,12 @@ def ip_key(ip: str) -> str:
 
 async def blocked(redis, email: str, ip: str) -> int | None:
     try:
-        retry_values = []
         for key, limit in ((email_key(email), settings.login_rate_limit_per_email),
                            (ip_key(ip), settings.login_rate_limit_per_ip)):
             value = await redis.get(key)
             if value is not None and int(value) >= limit:
                 ttl = await redis.ttl(key)
-                retry_values.append(max(1, ttl))
-        return min(retry_values) if retry_values else None
+                return max(1, ttl)
     except Exception:
         logger.warning("login rate limit unavailable", extra={"event": "rate_limit_unavailable"}, exc_info=True)
     return None

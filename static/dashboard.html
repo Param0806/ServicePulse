@@ -2,28 +2,77 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ServicePulse — Dashboard</title><link rel="stylesheet" href="/styles.css">
+  <title>ServicePulse — Dashboard</title><link rel="stylesheet" href="/styles.css?v=workspace-1">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" async></script>
 </head>
 <body class="dashboard-page"><div id="dashboard-root">
-  <header id="top-bar" class="topbar"><div class="topbar-inner"><a class="wordmark" href="/dashboard.html">servicepulse</a><button id="logout-btn" type="button">Sign out</button></div></header>
+  <header id="top-bar" class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="/dashboard.html">ServicePulse</a>
+      <nav class="workspace-nav" aria-label="Dashboard sections">
+        <a href="#monitors">Monitors</a><a href="#notification-channels">Channels</a><a href="#activity">Activity</a>
+      </nav>
+      <button id="logout-btn" class="signout-button" type="button">Sign out</button>
+    </div>
+  </header>
   <main class="dashboard-shell">
-    <h1>Service overview</h1><section id="summary-cards" class="summary-grid">
-      <article class="summary-card">Endpoints <strong id="card-total">Loading…</strong></article><article class="summary-card">Up <strong id="card-up">Loading…</strong></article>
-      <article class="summary-card">Down <strong id="card-down">Loading…</strong></article><article class="summary-card">Open incidents <strong id="card-open">Loading…</strong></article>
-      <article class="summary-card">Average uptime 24h <strong id="card-uptime">Loading…</strong></article><article class="summary-card">SSL expiring <strong id="card-ssl">Loading…</strong></article>
+    <section class="page-intro">
+      <h1>Monitoring overview</h1>
+      <a class="button button-primary intro-action" href="#add-monitor">Add a monitor</a>
     </section>
-    <section class="add-section"><h2>Add endpoint</h2><form id="add-endpoint-form" class="add-form">
-      <label>Name <input id="ep-name" name="name" required maxlength="100"></label><label>URL <input id="ep-url" name="url" type="url" required></label>
-      <label>Interval <select id="ep-interval" name="interval_seconds"><option value="60">60 seconds</option><option value="300">300 seconds</option></select></label>
-      <fieldset><legend>Alert channels</legend><div id="ep-channels">Loading…</div></fieldset><button id="ep-submit" type="submit">Add endpoint</button>
-    </form></section>
-    <section><h2>Endpoints</h2><div class="checks-table-wrap"><table id="endpoints-table"><thead><tr><th>Name</th><th>Status</th><th>Uptime 24h</th><th>Latency</th><th>SSL</th><th>Channels</th><th>Actions</th></tr></thead><tbody id="endpoints-body"><tr><td colspan="7">Loading…</td></tr></tbody></table></div></section>
-    <section><h2>Response time</h2><div style="height:300px"><canvas id="latency-chart"></canvas></div><p id="latency-empty">Loading…</p></section>
-    <section><h2>Incidents</h2><div id="incidents-list">Loading…</div></section>
-    <section><h2>Notifications</h2><div id="notifications-list">Loading…</div></section>
-    <section><h2>Notification channels</h2><div id="channels-panel">Loading…</div></section>
-    <p id="flash" role="status" aria-live="polite"></p>
+    <section id="summary-cards" class="summary-grid" aria-label="Monitoring overview">
+      <article class="summary-card"><span class="summary-label">Total monitors</span><strong class="summary-value" id="card-total">—</strong></article>
+      <article class="summary-card summary-card-up"><span class="summary-label">Up right now</span><strong class="summary-value" id="card-up">—</strong></article>
+      <article class="summary-card summary-card-down"><span class="summary-label">Down right now</span><strong class="summary-value" id="card-down">—</strong></article>
+      <article class="summary-card"><span class="summary-label">Open incidents</span><strong class="summary-value" id="card-open">—</strong></article>
+      <article class="summary-card"><span class="summary-label">Average uptime · 24h</span><strong class="summary-value" id="card-uptime">—</strong></article>
+      <article class="summary-card"><span class="summary-label">SSL expiring · 30d</span><strong class="summary-value" id="card-ssl">—</strong></article>
+    </section>
+    <p id="summary-error" class="form-message"></p>
+    <section id="monitors" class="monitor-section">
+      <div class="section-heading"><h2>Monitors</h2><span class="refresh-note">Refreshes every 15 seconds</span></div>
+      <div class="monitor-card checks-table-wrap">
+        <table id="endpoints-table" class="checks-table">
+          <thead><tr><th>Name</th><th>Status</th><th>Uptime 24h</th><th>Latency</th><th>SSL</th><th>Channels</th><th>Actions</th></tr></thead>
+          <tbody id="endpoints-body"><tr><td colspan="7">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <div class="workspace-grid">
+    <section id="add-monitor" class="details-panel workspace-panel">
+      <div class="add-copy"><h2>Add a monitor</h2><p>Choose a URL to check and where to send alerts.</p></div>
+      <form id="add-endpoint-form" class="add-form">
+        <div class="form-row form-row-main">
+          <label class="form-field">Monitor name <input id="ep-name" name="name" required maxlength="100"></label>
+          <label class="form-field">URL to check <input id="ep-url" name="url" type="url" required></label>
+        </div>
+        <div class="form-row form-row-options">
+          <label class="form-field">Check interval <select id="ep-interval" name="interval_seconds"><option value="60">Every minute</option><option value="300">Every 5 minutes</option></select></label>
+          <fieldset class="monitor-channel-field"><legend>Alert channels</legend><div id="ep-channels">Loading…</div><a href="#notification-channels">Manage channels</a></fieldset>
+          <button id="ep-submit" class="button button-primary add-submit" type="submit">Start monitoring</button>
+        </div>
+      </form>
+    </section>
+    <section id="notification-channels" class="details-panel workspace-panel">
+      <h2>Notification channels</h2>
+      <div id="channels-panel" class="workspace-list">Loading channels…</div>
+      <form id="channel-form" class="channel-form">
+        <label class="form-field">Channel type <select id="ch-type"><option value="email">Email</option><option value="webhook">Webhook</option></select></label>
+        <label class="form-field"><span id="ch-target-label">Account email</span><input id="ch-target" type="email" placeholder="you@example.com" required maxlength="2048"></label>
+        <button id="ch-add" class="button button-primary" type="submit">Add channel</button>
+      </form>
+    </section>
+    </div>
+    <p id="flash" class="form-message workspace-feedback" role="status" aria-live="polite"></p>
+    <section class="details-panel">
+      <div class="workspace-panel-heading"><h2>Response time</h2><span>Last 24 hours</span></div>
+      <div class="workspace-chart" hidden><canvas id="latency-chart" role="img" aria-label="Average response time by monitor"></canvas></div>
+      <p id="latency-empty" class="workspace-empty" role="status">Loading response times…</p>
+    </section>
+    <div id="activity" class="workspace-grid">
+      <section class="details-panel"><h2>Incidents</h2><div id="incidents-list" class="workspace-list">Loading incidents…</div></section>
+      <section class="details-panel"><h2>Notification history</h2><div id="notifications-list" class="workspace-list">Loading notifications…</div></section>
+    </div>
   </main>
-</div><script src="/app.js?v=signin-2" async></script></body>
+</div><script src="/app.js?v=api-routes-1" async></script></body>
 </html>

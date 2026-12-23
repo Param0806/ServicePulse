@@ -25,9 +25,9 @@ async def summary(user: User = Depends(get_current_user), session: AsyncSession 
         if total:
             uptimes.append((successes or 0) * 100 / total)
     open_count = await session.scalar(select(func.count(Incident.id)).join(Endpoint).where(Endpoint.user_id == user.id, Incident.resolved_at.is_(None)))
-    ssl_count = sum(1 for e in active if e.ssl_error is None and e.ssl_expires_at and e.ssl_expires_at <= datetime.now(timezone.utc) + timedelta(days=30))
+    ssl_count = sum(1 for e in active if e.ssl_expires_at and e.ssl_expires_at <= datetime.now(timezone.utc) + timedelta(days=30))
     return {"endpoints_total": len(endpoints), "endpoints_up": up, "endpoints_down": down,
-            "open_incidents": open_count or 0, "avg_uptime_24h": round(sum(uptimes) / len(uptimes), 1) if uptimes else None,
+            "open_incidents": open_count or 0, "avg_uptime_24h": round(sum(uptimes) / len(uptimes), 1) if uptimes else 0.0,
             "ssl_expiring_30d": ssl_count}
 
 

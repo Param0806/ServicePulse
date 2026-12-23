@@ -1,6 +1,7 @@
 # ServicePulse
+<<<<<<< HEAD
 
-ServicePulse is an uptime, latency, and TLS certificate monitor. Users can create HTTP(S) endpoints, review incidents and latency, and receive email or signed webhook notifications. The API uses FastAPI, PostgreSQL, and Redis; a static HTML dashboard is served from the same origin.
+ServicePulse is a small uptime and latency monitor. Users can create HTTP(S) monitors, run checks every minute or five minutes, review recent history, and receive webhook notifications after an incident opens or resolves. The API uses FastAPI, PostgreSQL, and Redis; a static HTML dashboard is served from the same origin.
 
 ## Architecture
 
@@ -9,7 +10,7 @@ Browser ── FastAPI API ── PostgreSQL
    │           │
    │           └── Redis sorted set ── probe workers ── monitored services
    │                    │
-   └── GitHub OAuth     └── alert queue ── alert worker ── email / signed webhook
+   └── GitHub OAuth     └── alert queue ── alert worker ── customer webhook
                          retention service ── PostgreSQL checks
 ```
 
@@ -19,10 +20,10 @@ PostgreSQL is the source of truth for users, endpoints, checks, incidents, and f
 
 1. Copy `.env.example` to `.env` and set `JWT_SECRET` to a long random value. Set PostgreSQL credentials if desired.
 2. Optional GitHub sign-in: create a GitHub OAuth App. Set its homepage URL to `http://localhost:8000` and callback URL to `http://localhost:8000/api/v1/auth/github/callback`. Put its client ID and secret in `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
-3. Start the stack with `docker compose up --build`. Mailpit receives local email on port 1025; open [http://localhost:8025](http://localhost:8025) to view messages.
+3. Start the stack with `docker compose up --build`.
 4. Open [http://localhost:8000](http://localhost:8000). The API applies Alembic migrations before starting. GitHub sign-in is disabled with a clear 503 response until configured; email/password remains available.
 
-To run two probe workers, use `docker compose up --build --scale worker=2`. The API, probe worker, alert worker, PostgreSQL, Redis, Mailpit, and one retention service start with the regular Compose command. The retention service deletes check records older than 30 days in batches of 5,000; incidents are kept indefinitely.
+To run two probe workers, use `docker compose up --build --scale worker=2`. The API, alert worker, PostgreSQL, Redis, and one retention service start with the regular Compose command. The retention service deletes check records older than 30 days in batches of 5,000; incidents are kept indefinitely.
 
 ## Tests
 
@@ -49,7 +50,6 @@ The two-worker run was checked with 50 one-minute monitors; the duplicate-slot q
 - `GET /api/v1/auth/github/login` and `/api/v1/auth/github/callback`
 - Authenticated `GET`/`POST /api/v1/endpoints`, `DELETE /api/v1/endpoints/{id}`, and `GET /api/v1/endpoints/{id}/stats`
 - `GET /health` checks PostgreSQL and Redis; `GET /metrics` reports checks in the last five minutes and alert queue lengths.
-- Authenticated channel management, endpoint pause/edit, dashboard summary and latency, incident timeline, and notification history are available under `/api/v1`.
 
 ## Design choices and delivery behavior
 
@@ -58,13 +58,6 @@ The two-worker run was checked with 50 one-minute monitors; the duplicate-slot q
 - PostgreSQL stores the consecutive failure count. The third consecutive failure opens an incident. A partial unique index allows at most one open incident per endpoint.
 - Alert delivery is **at least once**. The alert worker retries after 1, 2, and 4 seconds, then stores the payload in `alerts:dead`. A crash after dequeue but before delivery can cause redelivery. Payloads include the incident ID and event for receiver-side deduplication.
 - User-owned resources are filtered by the authenticated user; unknown or other-user IDs return 404.
-- Email channels can only target the account email. Webhook channels receive a secret once at creation; each POST includes `X-ServicePulse-Signature: sha256=<hex HMAC-SHA256>` over the compact UTF-8 JSON request body. Verify it with `hmac.compare_digest('sha256=' + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest(), header)`.
-- Imported legacy webhook channels get a generated secret. Create a replacement webhook channel to receive a secret for existing integrations, then relink endpoints to it.
-- TLS checks run daily after success and hourly after errors. Alerts are emitted as certificates reach 30, 14, and 7 days remaining, and once when expired. Repeated identical TLS errors are deduplicated.
-- Login failures count against both the normalized email hash and client IP for 15 minutes by default. Proxy headers are ignored unless `TRUST_PROXY_HEADERS=true` is set behind a trusted proxy.
-- The dashboard stores its JWT in `localStorage`; this is a documented demo tradeoff. A production deployment should use secure, HTTP-only cookies and a CSRF strategy.
-
-Dashboard screenshot: a live screenshot is not included because Docker could not start in the current development environment. Capture `dashboard.html` after starting the stack and signing in.
 
 ## Security and limitations
 
@@ -95,3 +88,6 @@ Each script uses 50 virtual users for two minutes and reports request rate, p95 
 ## Next steps for production scale
 
 Partition the checks table by month, pin probe connections to validated IP addresses, move browser auth to secure cookies, add Redis replication and periodic schedule reconciliation, and use a controlled migration rollout. A dedicated concurrency run with two workers and 50 endpoints should verify the check rate before deployment.
+=======
+ServicePulse is an uptime and performance monitoring service where users register URLs to be probed on fixed intervals, view live status and latency history on a dashboard, and receive automated webhook alerts when outages occur or resolve.
+>>>>>>> 5a72f91ee7926e401ea429dae0e557fe803dca76

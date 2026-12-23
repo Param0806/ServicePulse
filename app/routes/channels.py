@@ -14,7 +14,7 @@ from app.security import validate_public_http_url
 router = APIRouter(prefix="/api/v1", tags=["channels"])
 
 
-@router.get("/channels", response_model=list[ChannelResponse], response_model_exclude_none=True)
+@router.get("/channels", response_model=list[ChannelResponse])
 async def list_channels(user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db_session)):
     rows = await session.scalars(select(NotificationChannel).where(NotificationChannel.user_id == user.id).order_by(NotificationChannel.created_at))
     return [{"id": c.id, "type": c.type, "target": c.target, "is_active": c.is_active, "created_at": c.created_at} for c in rows.all()]
